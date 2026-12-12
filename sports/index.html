@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1210">
+<title>Soccer</title>
+<!--
+  Soccer app for the Meta Portal: Sporting CP, Portugal, Europe's big clubs and the Champions League.
+  Data: ESPN's public scores feed. No keys, no sign-in.
+  To change the clubs, edit CONFIG near the top of the script below.
+-->
+<style>
+:root{
+  --bg:#0b1210; --panel:#121b18; --panel2:#18241f; --line:#24342d;
+  --text:#ffffff; --muted:#b3c2bb; --dim:#7d8f87;
+  --green:#00a35c; --green-soft:rgba(0,163,92,.17); --green-line:rgba(0,163,92,.6);
+  --gold:#f2c14e; --red:#ef5350; --live:#ff4d55; --draw:#9aa8a2; --ucl:#5b8cff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;font-size:min(1.05vw,1.9vh)}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+img{display:block}
+.app{height:100vh;display:flex;flex-direction:column;gap:.9rem;padding:1rem 1.2rem 1.1rem}
+
+header{display:flex;align-items:flex-end;gap:1.2rem;padding:0 .3rem;flex:none}
+.clock{font-size:3.4rem;font-weight:750;letter-spacing:-.03em;line-height:.9;font-variant-numeric:tabular-nums}
+.clock small{font-size:1.4rem;font-weight:600;color:var(--muted);margin-left:.35rem;letter-spacing:0}
+.date{font-size:1.6rem;color:var(--muted);padding-bottom:.15rem}
+.spacer{flex:1}
+.status{font-size:1rem;color:var(--dim);padding-bottom:.25rem}
+.status.bad{color:var(--gold)}
+
+main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-height:0}
+.col{background:var(--panel);border-radius:1.3rem;padding:1rem 1.2rem;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:.8rem}
+.label{font-size:1rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.msg{color:var(--muted);font-size:1.4rem;padding:.5rem 0}
+
+.logo{width:2rem;height:2rem;object-fit:contain;flex:none}
+.logo.m{width:3rem;height:3rem}
+.logo.xl{width:5.2rem;height:5.2rem}
+.logo.ph{border-radius:50%;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:800;color:var(--muted)}
+.dot{display:inline-block;width:.7rem;height:.7rem;border-radius:50%;background:var(--live);margin-right:.4rem;vertical-align:middle;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.chip{display:inline-flex;align-items:center;justify-content:center;width:1.9rem;height:1.9rem;border-radius:.45rem;font-weight:800;font-size:1.1rem;color:#0b1210;flex:none}
+.chip.W{background:var(--green)} .chip.D{background:var(--draw)} .chip.L{background:var(--red)}
+
+/* Sporting */
+.club-head{display:flex;align-items:center;gap:.9rem}
+.club-head .name{font-size:2rem;font-weight:800;line-height:1.05}
+.club-head .pos{font-size:1.2rem;color:var(--muted);margin-top:.2rem}
+.hero{background:linear-gradient(160deg,rgba(0,163,92,.25),rgba(0,163,92,.07));border:2px solid var(--green-line);border-radius:1.1rem;padding:.9rem 1rem}
+.hero-meta{display:flex;justify-content:space-between;font-size:1.2rem;color:var(--muted);gap:.6rem}
+.hero-meta b{color:var(--text)}
+.hero-teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.5rem;margin:.6rem 0 .3rem}
+.ht{display:flex;flex-direction:column;align-items:center;gap:.4rem;text-align:center;min-width:0}
+.ht .tn{font-size:1.45rem;font-weight:750;line-height:1.1}
+.hs{text-align:center;min-width:7rem}
+.hs .score{font-size:4.2rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.hs .ko{font-size:3rem;font-weight:800;line-height:1}
+.hs .ko small{font-size:1.2rem;color:var(--muted);margin-left:.2rem}
+.hs .state{font-size:1.25rem;margin-top:.4rem;color:var(--muted)}
+.hs .state.live{color:var(--live);font-weight:800}
+.hero-foot{font-size:1.05rem;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list{display:flex;flex-direction:column}
+.li{display:flex;align-items:center;gap:.6rem;padding:.42rem 0;border-top:1px solid var(--line);font-size:1.3rem}
+.li:first-child{border-top:0}
+.li .k{width:3.6rem;flex:none;font-size:.95rem;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.li .v{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .r{color:var(--muted);font-size:1.1rem;white-space:nowrap}
+.li b{font-variant-numeric:tabular-nums}
+.box{background:var(--panel2);border-radius:1rem;padding:.7rem 1rem}
+.box .label{display:flex;align-items:center;gap:.5rem;margin-bottom:.2rem}
+
+/* big clubs */
+.tiles{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:.8rem;min-height:0}
+.tile{background:var(--panel2);border-radius:1.1rem;padding:.8rem 1rem;display:flex;flex-direction:column;justify-content:space-between;min-width:0;min-height:0;overflow:hidden;border:2px solid transparent}
+.tile.live{border-color:var(--live)}
+.tile.today{border-color:var(--gold)}
+.th{display:flex;align-items:center;gap:.7rem}
+.th .tn{font-size:1.6rem;font-weight:800;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th .tl{font-size:1rem;color:var(--dim);margin-top:.1rem}
+.tr{display:flex;align-items:center;gap:.55rem;font-size:1.3rem;white-space:nowrap;min-width:0}
+.tr .v{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tr .v.opp{font-weight:700}
+.tr .when{color:var(--gold);font-weight:650}
+.tr .k{font-size:.9rem;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);flex:none}
+.tr.livel{color:var(--live);font-weight:800}
+.tr b{font-variant-numeric:tabular-nums}
+
+/* Champions League */
+.ucl-head{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem}
+.ucl-head .t{font-size:1.75rem;font-weight:800;color:#dfe7ff}
+.ucl-head .s{font-size:1.15rem;color:var(--muted);text-align:right}
+.games{flex:1;display:flex;flex-direction:column;min-height:0}
+.g{display:grid;grid-template-columns:4.4rem 1fr 3.3rem 1fr;align-items:center;gap:.45rem;padding:.38rem .4rem;border-top:1px solid var(--line);font-size:1.25rem}
+.g:first-child{border-top:0}
+.g.mine{background:var(--green-soft);border-radius:.6rem}
+.g .t{font-size:1.05rem;color:var(--muted);line-height:1.15}
+.g .t.live{color:var(--live);font-weight:800}
+.g .side{display:flex;align-items:center;gap:.45rem;min-width:0}
+.g .side.h{justify-content:flex-end;text-align:right}
+.g .side span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g .side span.win{font-weight:800}
+.g .sc{text-align:center;font-weight:800;font-size:1.35rem;font-variant-numeric:tabular-nums}
+.g .sc.vs{font-weight:500;color:var(--dim);font-size:1.05rem}
+.tie{padding:.45rem .4rem;border-top:1px solid var(--line)}
+.tie:first-child{border-top:0}
+.tie .g{border:0;padding:0;background:none}
+.tie.mine{background:var(--green-soft);border-radius:.6rem}
+.tie .legs{font-size:1.02rem;color:var(--muted);text-align:center;margin-top:.15rem}
+.more{font-size:1.05rem;color:var(--dim);text-align:center;padding-top:.3rem}
+
+@media (orientation:portrait){
+  html{font-size:16px;font-size:min(1.85vw,1.05vh)}
+  main{grid-template-columns:1fr;grid-template-rows:auto auto auto}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="clock" id="clock">--:--</div>
+    <div class="date" id="date"></div>
+    <div class="spacer"></div>
+    <div class="status" id="status">Loading…</div>
+  </header>
+  <main>
+    <section class="col" id="club"><div class="msg">Loading Sporting…</div></section>
+    <section class="col" id="clubs"><div class="label">Europe's big clubs</div><div class="msg">Loading…</div></section>
+    <section class="col" id="ucl"><div class="msg">Loading Champions League…</div></section>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- Settings ----------
+  var CONFIG = {
+    tz: 'America/New_York',
+    club: { id: '2250', name: 'Sporting CP' },
+    nation: { id: '482', name: 'Portugal' },
+    tableLeague: 'por.1',
+    // The eight tiles in the middle
+    bigClubs: [
+      { id: '86', name: 'Real Madrid', league: 'La Liga' },
+      { id: '83', name: 'Barcelona', league: 'La Liga' },
+      { id: '382', name: 'Man City', league: 'Premier League' },
+      { id: '364', name: 'Liverpool', league: 'Premier League' },
+      { id: '359', name: 'Arsenal', league: 'Premier League' },
+      { id: '132', name: 'Bayern', league: 'Bundesliga' },
+      { id: '160', name: 'PSG', league: 'Ligue 1' },
+      { id: '110', name: 'Inter Milan', league: 'Serie A' }
+    ],
+    // Extra teams to prefer when a Champions League round has too many games to show
+    uclAlso: ['1929', '437', '111', '363', '1068', '124', '103', '114', '360'],
+    uclMaxRows: 11
+  };
+
+  var ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
+  var STANDINGS = 'https://site.api.espn.com/apis/v2/sports/soccer/';
+  var LOGO = 'https://a.espncdn.com/i/teamlogos/soccer/500/';
+  var NAMES = {
+    'por.1': 'Liga Portugal', 'por.taca.portugal': 'Taça de Portugal', 'uefa.champions': 'Champions League',
+    'uefa.europa': 'Europa League', 'uefa.europa.conf': 'Conference League', 'uefa.nations': 'Nations League',
+    'fifa.worldq.uefa': 'World Cup Qualifier', 'fifa.friendly': 'Friendly', 'fifa.world': 'World Cup',
+    'uefa.euro': 'Euro', 'uefa.euroq': 'Euro Qualifier', 'eng.1': 'Premier League', 'esp.1': 'La Liga',
+    'ger.1': 'Bundesliga', 'ita.1': 'Serie A', 'fra.1': 'Ligue 1', 'eng.fa': 'FA Cup', 'eng.league_cup': 'League Cup',
+    'esp.copa_del_rey': 'Copa del Rey', 'ger.dfb_pokal': 'DFB-Pokal', 'ita.coppa_italia': 'Coppa Italia',
+    'fra.coupe_de_france': 'Coupe de France', 'club.friendly': 'Friendly', 'fifa.cwc': 'Club World Cup'
+  };
+  var MIN = 60000, HOUR = 60 * MIN;
+
+  // ---------- Helpers ----------
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fix(s) {
+    if (typeof s !== 'string' || !/[ÃÂ]/.test(s)) return s;
+    try { return decodeURIComponent(escape(s)); } catch (e) { return s; }
+  }
+  function getJSON(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+  function safe(p, fallback) { return p.then(function (v) { return v; }, function () { return fallback; }); }
+  function fmt(d, o) { o.timeZone = CONFIG.tz; return d.toLocaleString('en-US', o); }
+  function parts(d) {
+    var p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: CONFIG.tz, year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    return p;
+  }
+  function ymd(d) { var p = parts(d); return p.year + p.month + p.day; }
+  function ym(d) { var p = parts(d); return p.year + p.month; }
+  function addDays(d, n) { return new Date(d.getTime() + n * 86400000); }
+  function timeOnly(d) { return fmt(d, { hour: 'numeric', minute: '2-digit' }); }
+  function dayLabel(d, short) {
+    var now = new Date();
+    if (ymd(d) === ymd(now)) return 'Today';
+    if (ymd(d) === ymd(addDays(now, 1))) return 'Tomorrow';
+    if (ymd(d) === ymd(addDays(now, -1))) return 'Yesterday';
+    var days = (d - now) / 86400000;
+    if (days > 0 && days < 6) return fmt(d, { weekday: short ? 'short' : 'long' });
+    return fmt(d, { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  // "3 PM" instead of "3:00 PM"
+  function timeShort(d) { return timeOnly(d).replace(':00', ''); }
+  // "Tomorrow 3 PM", "Wed 11:30 AM", or just "Sat, Mar 27" when far away
+  function when(d, short) {
+    var days = (d - new Date()) / 86400000;
+    if (days > 6) return fmt(d, { weekday: 'short', month: 'short', day: 'numeric' });
+    return dayLabel(d, short) + ' ' + timeShort(d);
+  }
+  function until(d) {
+    var m = Math.round((d - new Date()) / MIN);
+    if (m <= 0) return 'Starting now';
+    if (m < 60) return 'in ' + m + ' min';
+    if (m < 24 * 60) return 'in ' + Math.floor(m / 60) + 'h ' + (m % 60) + 'm';
+    var days = Math.round(m / 1440);
+    return 'in ' + days + ' day' + (days === 1 ? '' : 's');
+  }
+  function ordinal(n) { n = +n; var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+  function logo(t, size) {
+    var cls = 'logo' + (size ? ' ' + size : '');
+    var src = t && (t.logo || (t.crest ? LOGO + t.id + '.png' : ''));
+    if (src) return '<img class="' + cls + '" src="' + esc(src) + '" alt="" onerror="this.style.visibility=\'hidden\'">';
+    return '<div class="' + cls + ' ph">' + esc(((t && t.abbr) || '?').slice(0, 3)) + '</div>';
+  }
+
+  // ---------- One simple shape for every ESPN event ----------
+  function norm(e, slugHint) {
+    var c = (e.competitions && e.competitions[0]) || {};
+    var st = (c.status || e.status || {}).type || {};
+    var series = c.series || null;
+    var teams = (c.competitors || []).map(function (t) {
+      var tm = t.team || {}, sc = t.score;
+      if (sc && typeof sc === 'object') sc = sc.displayValue;
+      var agg = null;
+      if (series && series.competitors) series.competitors.forEach(function (s) { if (String(s.id) === String(tm.id || t.id) && s.aggregateScore != null) agg = s.aggregateScore; });
+      return {
+        id: String(tm.id || t.id || ''), abbr: tm.abbreviation || '',
+        name: fix(tm.shortDisplayName || tm.displayName || tm.name || ''),
+        logo: tm.logo || (tm.logos && tm.logos[0] && tm.logos[0].href) || '',
+        home: t.homeAway === 'home', score: sc == null ? '' : String(sc),
+        winner: !!t.winner, advance: !!t.advance, agg: agg
+      };
+    });
+    teams.sort(function (a, b) { return (b.home ? 1 : 0) - (a.home ? 1 : 0); });
+    var tv = [];
+    (c.broadcasts || []).forEach(function (b) {
+      if (b.names) tv = tv.concat(b.names); else if (b.media && b.media.shortName) tv.push(b.media.shortName);
+    });
+    var slug = (e.league && e.league.slug) || slugHint || '';
+    return {
+      id: String(e.id), date: new Date(e.date), slug: slug,
+      league: NAMES[slug] || (e.league && (e.league.shortName || e.league.name)) || '',
+      stage: fix((e.seasonType && e.seasonType.name) || ''),
+      state: st.state || 'pre', completed: !!st.completed, statusName: st.name || '',
+      detail: st.shortDetail || st.detail || '',
+      home: teams[0] || {}, away: teams[1] || {}, tv: tv,
+      venue: fix((c.venue && c.venue.fullName) || ''),
+      series: series ? { title: series.title || '', total: series.totalCompetitions || 1, completed: !!series.completed } : null,
+      leg: c.leg ? c.leg.value : 0
+    };
+  }
+  function has(ev, id) { return ev.home.id === id || ev.away.id === id; }
+  function cancelled(ev) { return /POSTPONED|CANCELED|CANCELLED|SUSPENDED|ABANDONED/.test(ev.statusName); }
+  function mine(ev, id) { return ev.home.id === id ? ev.home : ev.away; }
+  function other(ev, id) { return ev.home.id === id ? ev.away : ev.home; }
+  function result(ev, id) {
+    var a = mine(ev, id), b = other(ev, id);
+    if (a.winner) return 'W'; if (b.winner) return 'L';
+    var x = parseInt(a.score, 10), y = parseInt(b.score, 10);
+    if (isNaN(x) || isNaN(y) || x === y) return 'D';
+    return x > y ? 'W' : 'L';
+  }
+  function vs(ev, id) { return (ev.home.id === id ? 'vs ' : '@ ') + other(ev, id).name; }
+
+  // ---------- State ----------
+  var S = {
+    sched: {},      // team id -> { fix: [...], res: [...] }
+    live: {},       // event id -> fresh event from today's scoreboards
+    table: null, ucl: null,
+    slowAt: 0, uclAt: 0, lastOk: null, failed: false
+  };
+  function tracked() {
+    return [CONFIG.club.id, CONFIG.nation.id].concat(CONFIG.bigClubs.map(function (c) { return c.id; }));
+  }
+
+  // ---------- Loading ----------
+  function loadSchedules() {
+    var ids = tracked();
+    return Promise.all(ids.map(function (id) {
+      var prev = S.sched[id] || {};
+      return Promise.all([
+        safe(getJSON(ESPN + 'all/teams/' + id + '/schedule?fixture=true').then(function (d) { return (d.events || []).map(function (e) { return norm(e); }); }), prev.fix || null),
+        safe(getJSON(ESPN + 'all/teams/' + id + '/schedule').then(function (d) { return (d.events || []).map(function (e) { return norm(e); }); }), prev.res || null)
+      ]).then(function (r) { S.sched[id] = { fix: r[0], res: r[1] }; return r[0] || r[1]; });
+    })).then(function (r) {
+      if (!r.some(Boolean)) throw new Error('no schedules');
+    });
+  }
+  function loadTable() {
+    return getJSON(STANDINGS + CONFIG.tableLeague + '/standings').then(function (d) {
+      var node = (d.children && d.children[0]) || d;
+      S.table = ((node.standings && node.standings.entries) || []).map(function (e) {
+        var st = {}; (e.stats || []).forEach(function (x) { st[x.name] = x.displayValue; });
+        return { id: String((e.team || {}).id), rank: +st.rank || 0, pts: st.points };
+      });
+    });
+  }
+  function loadUcl() {
+    var now = new Date();
+    var months = [ym(addDays(now, -20)), ym(now), ym(addDays(now, 32))].filter(function (m, i, a) { return a.indexOf(m) === i; });
+    // test switch: ?ucl=YYYYMM shows that month's games instead
+    var forced = (location.search.match(/[?&]ucl=(\d{6})/) || [])[1];
+    if (forced) months = [forced];
+    return Promise.all(months.map(function (m) {
+      return safe(getJSON(ESPN + 'uefa.champions/scoreboard?dates=' + m).then(function (d) {
+        return (d.events || []).map(function (e) { return norm(e, 'uefa.champions'); });
+      }), null);
+    })).then(function (lists) {
+      if (!lists.some(Boolean)) throw new Error('ucl');
+      var all = [], seen = {};
+      lists.forEach(function (l) { (l || []).forEach(function (ev) { if (!seen[ev.id]) { seen[ev.id] = 1; all.push(ev); } }); });
+      S.ucl = all.sort(function (a, b) { return a.date - b.date; });
+      S.uclAt = Date.now();
+    });
+  }
+  // Fresh scores for any tracked team playing today
+  function loadToday() {
+    var today = ymd(new Date()), slugs = {};
+    Object.keys(S.sched).forEach(function (id) {
+      var s = S.sched[id];
+      (s.fix || []).concat(s.res || []).forEach(function (ev) {
+        if (ev.slug && ymd(ev.date) === today) slugs[ev.slug] = 1;
+      });
+    });
+    var list = Object.keys(slugs);
+    return Promise.all(list.map(function (slug) {
+      return safe(getJSON(ESPN + slug + '/scoreboard?dates=' + today).then(function (d) {
+        (d.events || []).forEach(function (e) { var ev = norm(e, slug); S.live[ev.id] = ev; });
+        return true;
+      }), false);
+    }));
+  }
+
+  // Everything known about one team: live game, next game, last result
+  function teamView(id) {
+    var s = S.sched[id] || {}, now = new Date(), byId = {};
+    (s.res || []).concat(s.fix || []).forEach(function (ev) { byId[ev.id] = S.live[ev.id] || ev; });
+    Object.keys(S.live).forEach(function (k) { if (has(S.live[k], id)) byId[k] = S.live[k]; });
+    var all = Object.keys(byId).map(function (k) { return byId[k]; }).filter(function (ev) { return has(ev, id); });
+    var live = null, today = null, next = [], done = [];
+    all.forEach(function (ev) {
+      if (ev.state === 'in') live = ev;
+      if (ev.completed && !cancelled(ev)) done.push(ev);
+      else if (ev.state === 'pre' && !cancelled(ev) && ev.date > now - 3 * HOUR) next.push(ev);
+      if (ymd(ev.date) === ymd(now) && !cancelled(ev)) today = today || ev;
+    });
+    next.sort(function (a, b) { return a.date - b.date; });
+    done.sort(function (a, b) { return b.date - a.date; });
+    return { live: live, today: today, next: next, done: done, known: !!(s.fix || s.res) };
+  }
+
+  // ---------- Sporting column ----------
+  function renderClub() {
+    var id = CONFIG.club.id, v = teamView(id), me = null;
+    (S.table || []).forEach(function (t) { if (t.id === id) me = t; });
+    var hero = v.live || (v.today && (v.today.state !== 'post' || Date.now() - v.today.date < 10 * HOUR) ? v.today : null) || v.next[0];
+    var html = '<div class="club-head">' + logo({ id: id, crest: true }, 'm') + '<div><div class="name">' + esc(CONFIG.club.name) + '</div>' +
+      '<div class="pos">' + (me ? ordinal(me.rank) + ' in Liga Portugal · ' + esc(me.pts) + ' pts' : '&nbsp;') + '</div></div></div>';
+    if (hero) html += heroHTML(hero);
+    else html += '<div class="msg">' + (v.known ? 'No upcoming matches scheduled.' : 'Schedule unavailable. Retrying…') + '</div>';
+
+    var rows = '';
+    var last = v.done.filter(function (ev) { return !hero || ev.id !== hero.id; })[0];
+    if (last) {
+      var r = result(last, id);
+      rows += '<div class="li"><span class="k">Last</span><span class="chip ' + r + '">' + r + '</span><span class="v"><b>' + esc(mine(last, id).score) + '–' + esc(other(last, id).score) + '</b> ' + esc(vs(last, id)) + '</span></div>';
+    }
+    v.next.filter(function (ev) { return !hero || ev.id !== hero.id; }).slice(0, 2).forEach(function (ev, i) {
+      rows += '<div class="li"><span class="k">' + (i ? '' : 'Next') + '</span><span class="v">' + esc(vs(ev, id)) + '</span><span class="r">' + esc(when(ev.date, true)) + '</span></div>';
+    });
+    html += '<div class="list">' + rows + '</div>' + nationHTML();
+    $('club').innerHTML = html;
+  }
+  function heroHTML(ev) {
+    var mid, tag;
+    if (ev.state === 'in') {
+      mid = '<div class="score">' + esc(ev.home.score) + '–' + esc(ev.away.score) + '</div><div class="state live"><span class="dot"></span>LIVE ' + esc(ev.detail) + '</div>';
+      tag = 'Live now';
+    } else if (ev.state === 'post') {
+      mid = '<div class="score">' + esc(ev.home.score) + '–' + esc(ev.away.score) + '</div><div class="state">' + esc(ev.detail || 'Full time') + '</div>';
+      tag = dayLabel(ev.date);
+    } else {
+      var t = timeOnly(ev.date).split(' ');
+      mid = '<div class="ko">' + esc(t[0]) + '<small>' + esc(t[1] || '') + '</small></div><div class="state">' + esc(until(ev.date)) + '</div>';
+      tag = dayLabel(ev.date);
+    }
+    var side = function (t) { return '<div class="ht">' + logo(t, 'xl') + '<div class="tn">' + esc(t.name) + '</div></div>'; };
+    var foot = [ev.venue, ev.tv.length ? 'TV: ' + ev.tv.slice(0, 2).join(', ') : ''].filter(Boolean).join(' · ');
+    return '<div class="hero"><div class="hero-meta"><b>' + esc(ev.league) + '</b><span>' + esc(tag) + '</span></div>' +
+      '<div class="hero-teams">' + side(ev.home) + '<div class="hs">' + mid + '</div>' + side(ev.away) + '</div>' +
+      (foot ? '<div class="hero-foot">' + esc(foot) + '</div>' : '') + '</div>';
+  }
+  function nationHTML() {
+    var id = CONFIG.nation.id, v = teamView(id);
+    var game = v.live || v.next[0], last = v.done[0];
+    if (!game && !last) return '';
+    var rows = '';
+    if (game) {
+      var right = game.state === 'in' ? '<span class="r" style="color:var(--live);font-weight:800">LIVE ' + esc(game.home.score) + '–' + esc(game.away.score) + '</span>' : '<span class="r">' + esc(when(game.date, true)) + '</span>';
+      rows += '<div class="li"><span class="k">Next</span><span class="v">' + esc(vs(game, id)) + '</span>' + right + '</div>';
+    }
+    if (last) {
+      var r = result(last, id);
+      rows += '<div class="li"><span class="k">Last</span><span class="chip ' + r + '">' + r + '</span><span class="v"><b>' + esc(mine(last, id).score) + '–' + esc(other(last, id).score) + '</b> ' + esc(vs(last, id)) + '</span></div>';
+    }
+    var any = game || last, crest = mine(any, id);
+    return '<div class="box" style="margin-top:auto"><div class="label">' + logo(crest) + 'Portugal</div><div class="list">' + rows + '</div></div>';
+  }
+
+  // ---------- Big club tiles ----------
+  function renderClubs() {
+    var tiles = CONFIG.bigClubs.map(function (c) {
+      var v = teamView(c.id), cls = 'tile', lines = '';
+      if (v.live) {
+        var ev = v.live;
+        cls += ' live';
+        lines += '<div class="tr livel"><span class="dot"></span><span class="v">LIVE ' + esc(ev.detail) + ' · <b>' + esc(mine(ev, c.id).score) + '–' + esc(other(ev, c.id).score) + '</b> ' + esc(vs(ev, c.id)) + '</span></div>';
+      } else if (v.next[0]) {
+        var n = v.next[0];
+        if (ymd(n.date) === ymd(new Date())) cls += ' today';
+        lines += '<div class="tr"><span class="k">Next</span><span class="v opp">' + esc(vs(n, c.id)) + '</span></div>' +
+          '<div class="tr"><span class="v when">' + esc(when(n.date, true)) + '</span></div>';
+      } else {
+        lines += '<div class="tr"><span class="v" style="color:var(--dim)">' + (v.known ? 'Next game not scheduled yet' : 'Loading…') + '</span></div>';
+      }
+      var last = v.done[0];
+      if (last) {
+        var r = result(last, c.id);
+        lines += '<div class="tr"><span class="chip ' + r + '">' + r + '</span><span class="v"><b>' + esc(mine(last, c.id).score) + '–' + esc(other(last, c.id).score) + '</b> ' + esc(vs(last, c.id)) + '</span></div>';
+      }
+      return '<div class="' + cls + '"><div class="th">' + logo({ id: c.id, crest: true }, 'm') + '<div style="min-width:0"><div class="tn">' + esc(c.name) + '</div><div class="tl">' + esc(c.league) + '</div></div></div>' + lines + '</div>';
+    }).join('');
+    $('clubs').innerHTML = '<div class="label">Europe\'s big clubs</div><div class="tiles">' + tiles + '</div>';
+  }
+
+  // ---------- Champions League ----------
+  function pickRound() {
+    var evs = (S.ucl || []).filter(function (ev) { return !cancelled(ev); });
+    if (!evs.length) return null;
+    // group games played within 3 days of each other into one round
+    var groups = [], cur = null;
+    evs.forEach(function (ev) {
+      if (!cur || ev.date - cur.end > 3 * 86400000) { cur = { start: ev.date, end: ev.date, events: [] }; groups.push(cur); }
+      cur.events.push(ev); cur.end = ev.date;
+    });
+    var cutoff = Date.now() - 40 * HOUR, pick = null;
+    for (var i = 0; i < groups.length; i++) { if (groups[i].end.getTime() + 2 * HOUR > cutoff) { pick = groups[i]; break; } }
+    pick = pick || groups[groups.length - 1];
+    var first = pick.events[0];
+    // two-legged knockout round: gather both legs of every tie
+    if (first.series && first.series.total > 1) {
+      var title = first.series.title;
+      var legs = evs.filter(function (ev) { return ev.series && ev.series.title === title; });
+      return { type: 'ties', title: title, start: legs[0].date, end: legs[legs.length - 1].date, events: legs, upcoming: pick.start > new Date() };
+    }
+    return { type: 'games', title: first.stage || (first.series && first.series.title) || '', start: pick.start, end: pick.end, events: pick.events, upcoming: pick.start > new Date() };
+  }
+  function span(a, b) {
+    var x = fmt(a, { month: 'short', day: 'numeric' }), y = fmt(b, { month: 'short', day: 'numeric' });
+    if (x === y) return x;
+    if (fmt(a, { month: 'short' }) === fmt(b, { month: 'short' })) return x + '–' + fmt(b, { day: 'numeric' });
+    return x + ' – ' + y;
+  }
+  function isFav(ev) {
+    var ids = tracked().concat(CONFIG.uclAlso);
+    return ids.indexOf(ev.home.id) >= 0 || ids.indexOf(ev.away.id) >= 0;
+  }
+  function gameRow(ev, cls) {
+    var t, tc = 't', sc;
+    if (ev.state === 'in') { t = '<span class="dot"></span>' + esc(ev.detail); tc += ' live'; }
+    else if (ev.state === 'post') t = esc(dayLabel(ev.date, true)) + '<br>' + esc(ev.detail || 'FT');
+    else t = esc((Math.abs(ev.date - new Date()) < 6 * 86400000 ? dayLabel(ev.date, true) : fmt(ev.date, { month: 'short', day: 'numeric' }))) + '<br>' + esc(timeShort(ev.date));
+    sc = ev.state === 'pre' ? '<div class="sc vs">vs</div>' : '<div class="sc">' + esc(ev.home.score) + '–' + esc(ev.away.score) + '</div>';
+    var nm = function (tm) { return '<span' + (ev.state === 'post' && tm.winner ? ' class="win"' : '') + '>' + esc(tm.name) + '</span>'; };
+    var fav = has(ev, CONFIG.club.id) || CONFIG.bigClubs.some(function (c) { return has(ev, c.id); });
+    return '<div class="g' + (fav ? ' mine' : '') + (cls ? ' ' + cls : '') + '"><div class="' + tc + '">' + t + '</div>' +
+      '<div class="side h">' + nm(ev.home) + logo(ev.home) + '</div>' + sc + '<div class="side">' + logo(ev.away) + nm(ev.away) + '</div></div>';
+  }
+  function tieRows(round) {
+    var ties = {}, order = [];
+    round.events.forEach(function (ev) {
+      var key = [ev.home.id, ev.away.id].sort().join('-');
+      if (!ties[key]) { ties[key] = []; order.push(key); }
+      ties[key].push(ev);
+    });
+    return order.map(function (key) {
+      var legs = ties[key].sort(function (a, b) { return a.date - b.date; });
+      var l1 = legs[0], l2 = legs[1];
+      var A = l1.home, B = l1.away;           // home team of the first leg on the left
+      var latest = l2 && l2.state !== 'pre' ? l2 : l1;
+      var aggA = null, aggB = null;
+      if (l2 && l2.state !== 'pre') {
+        aggA = mine(l2, A.id).agg; aggB = mine(l2, B.id).agg;
+        if (aggA == null) { aggA = (+mine(l1, A.id).score || 0) + (+mine(l2, A.id).score || 0); aggB = (+mine(l1, B.id).score || 0) + (+mine(l2, B.id).score || 0); }
+      }
+      var mid;
+      if (aggA != null) mid = '<div class="sc">' + aggA + '–' + aggB + '</div>';
+      else if (l1.state !== 'pre') mid = '<div class="sc">' + esc(mine(l1, A.id).score) + '–' + esc(mine(l1, B.id).score) + '</div>';
+      else mid = '<div class="sc vs">vs</div>';
+      var won = function (t) { return l2 && l2.completed && mine(l2, t.id).advance; };
+      var nm = function (t) { return '<span' + (won(t) ? ' class="win"' : '') + '>' + esc(t.name) + '</span>'; };
+      var live = latest.state === 'in';
+      var t = live ? '<span class="dot"></span>' + esc(latest.detail) : esc(dayLabel((l2 && l2.state === 'pre' ? l2 : latest).date, true));
+      var legTxt = [];
+      if (aggA != null) legTxt.push('Over two legs');
+      if (l1.state !== 'pre') legTxt.push('1st leg ' + mine(l1, A.id).score + '–' + mine(l1, B.id).score);
+      else legTxt.push('1st leg ' + when(l1.date, true));
+      if (l2) {
+        if (l2.state === 'pre') legTxt.push('2nd leg ' + when(l2.date, true));
+        else legTxt.push('2nd leg ' + mine(l2, A.id).score + '–' + mine(l2, B.id).score + (live ? ' (live)' : ''));
+      }
+      var fav = isFav(l1);
+      return { fav: fav, html: '<div class="tie' + (has(l1, CONFIG.club.id) || CONFIG.bigClubs.some(function (c) { return has(l1, c.id); }) ? ' mine' : '') + '">' +
+        '<div class="g"><div class="t' + (live ? ' live' : '') + '">' + t + '</div><div class="side h">' + nm(A) + logo(A) + '</div>' + mid + '<div class="side">' + logo(B) + nm(B) + '</div></div>' +
+        '<div class="legs">' + esc(legTxt.join(' · ')) + '</div></div>' };
+    });
+  }
+  function renderUcl() {
+    var el = $('ucl');
+    if (!S.ucl) { el.innerHTML = '<div class="ucl-head"><div class="t">Champions League</div></div><div class="msg">Unavailable right now. Retrying…</div>'; return; }
+    var round = pickRound();
+    if (!round) { el.innerHTML = '<div class="ucl-head"><div class="t">Champions League</div></div><div class="msg">No games scheduled.</div>'; return; }
+    var head = '<div class="ucl-head"><div class="t">Champions League</div><div class="s">' + esc(round.title) + '<br>' + (round.upcoming ? 'Next: ' : '') + esc(span(round.start, round.end)) + '</div></div>';
+    var body = '', shown = 0, total = 0, max = CONFIG.uclMaxRows;
+    if (round.type === 'ties') {
+      var rows = tieRows(round); total = rows.length;
+      var cap = Math.min(8, max);
+      if (rows.length > cap) rows = rows.filter(function (r) { return r.fav; }).concat(rows.filter(function (r) { return !r.fav; })).slice(0, cap);
+      shown = rows.length; body = rows.map(function (r) { return r.html; }).join('');
+    } else {
+      var evs = round.events.slice(); total = evs.length;
+      if (evs.length > max) {
+        var favs = evs.filter(isFav), rest = evs.filter(function (ev) { return !isFav(ev); });
+        evs = favs.concat(rest).slice(0, max).sort(function (a, b) { return a.date - b.date; });
+      }
+      // live games first
+      evs.sort(function (a, b) { return (a.state === 'in' ? 0 : 1) - (b.state === 'in' ? 0 : 1) || a.date - b.date; });
+      shown = evs.length; body = evs.map(function (ev) { return gameRow(ev); }).join('');
+    }
+    var more = total > shown ? '<div class="more">Showing ' + shown + ' of ' + total + (round.type === 'ties' ? ' ties' : ' games') + ' · big clubs first</div>' : '';
+    el.innerHTML = head + '<div class="games">' + body + '</div>' + more;
+  }
+
+  // ---------- Clock + status ----------
+  function renderClock() {
+    var now = new Date(), t = fmt(now, { hour: 'numeric', minute: '2-digit' }).split(' ');
+    $('clock').innerHTML = esc(t[0]) + '<small>' + esc(t[1] || '') + '</small>';
+    $('date').textContent = fmt(now, { weekday: 'long', month: 'long', day: 'numeric' });
+  }
+  function renderStatus() {
+    var el = $('status');
+    if (!S.lastOk) { el.textContent = S.failed ? 'Connection trouble. Retrying…' : 'Loading…'; return; }
+    el.className = 'status' + (S.failed ? ' bad' : '');
+    el.textContent = (S.failed ? 'Connection trouble · showing ' : 'Updated ') + timeOnly(S.lastOk);
+  }
+  function renderAll() { renderClub(); renderClubs(); renderUcl(); renderStatus(); }
+
+  // ---------- Refresh loop ----------
+  var timer = null;
+  function anyLiveSoon() {
+    var now = Date.now(), live = false, soon = false;
+    var check = function (ev) {
+      if (ev.state === 'in') live = true;
+      if (ev.state === 'pre' && ev.date - now < 20 * MIN && ev.date - now > -3 * HOUR) soon = true;
+    };
+    tracked().forEach(function (id) { var v = teamView(id); if (v.live) live = true; v.next.slice(0, 1).forEach(check); });
+    (S.ucl || []).forEach(function (ev) { if (Math.abs(ev.date - now) < 3 * HOUR) check(ev); });
+    return live ? 'live' : soon ? 'soon' : '';
+  }
+  function refresh() {
+    clearTimeout(timer);
+    var jobs = [];
+    var slow = Date.now() - S.slowAt > 30 * MIN;
+    if (slow) jobs.push(safe(Promise.all([loadSchedules(), safe(loadTable(), null)]).then(function () { S.slowAt = Date.now(); return true; }), false));
+    var mode = anyLiveSoon();
+    if (!S.ucl || Date.now() - S.uclAt > (mode ? 1 : 15) * MIN) jobs.push(safe(loadUcl().then(function () { return true; }), false));
+    Promise.all(jobs).then(function (ok) {
+      return safe(loadToday(), null).then(function () {
+        var good = ok.every(Boolean);
+        if (good) { S.lastOk = new Date(); S.failed = false; } else S.failed = true;
+        renderAll();
+        var m = anyLiveSoon();
+        timer = setTimeout(refresh, m === 'live' ? MIN : m === 'soon' ? 2 * MIN : 10 * MIN);
+      });
+    });
+  }
+
+  renderClock();
+  setInterval(renderClock, 5000);
+  setInterval(renderStatus, MIN);
+  refresh();
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refresh(); });
+  setTimeout(function () { location.reload(); }, 6 * 60 * MIN);
+})();
+</script>
+</body>
+</html>
