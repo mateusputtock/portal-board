@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Board</title>
+<meta http-equiv="refresh" content="2; url=/portal-board/">
+<script>
+  // Mistyped address: send soccer/football words to the soccer app, everything else to the launcher
+  (function () {
+    var p = location.pathname.toLowerCase();
+    var to = /socc|sport|foot|futebol/.test(p) ? '/portal-board/sports/' : /weath|tempo|clima/.test(p) ? '/portal-board/weather/' : '/portal-board/';
+    location.replace(to);
+  })();
+</script>
+<style>body{background:#0d1420;color:#fff;font:24px system-ui,sans-serif;padding:40px}a{color:#7cc4ff}</style>
+</head>
+<body>That page wasn't found. Opening the Home Board… <a href="/portal-board/">Tap here if it doesn't open</a></body>
+</html>

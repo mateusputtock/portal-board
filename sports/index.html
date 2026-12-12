@@ -111,6 +111,7 @@ main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-h
 .tie .legs{font-size:1.02rem;color:var(--muted);text-align:center;margin-top:.15rem}
 .more{font-size:1.05rem;color:var(--dim);text-align:center;padding-top:.3rem}
 
+.err{display:none;position:fixed;left:0;right:0;bottom:0;z-index:9;background:#ef5350;color:#fff;font-size:20px;font-weight:700;padding:10px 16px}
 @media (orientation:portrait){
   html{font-size:16px;font-size:min(1.85vw,1.05vh)}
   main{grid-template-columns:1fr;grid-template-rows:auto auto auto}
@@ -118,6 +119,18 @@ main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-h
 </style>
 </head>
 <body>
+<div class="err" id="err"></div>
+<script>
+  // If anything goes wrong, say so on screen (a photo of this line helps fix it)
+  function showError(msg) {
+    var el = document.getElementById('err');
+    if (!el) return;
+    el.style.display = 'block';
+    el.textContent = 'Problem: ' + msg + ' · ' + (navigator.userAgent.match(/Chrome\/[\d.]+/) || [''])[0];
+  }
+  window.onerror = function (msg, src, line) { showError(msg + ' (line ' + line + ')'); };
+  window.addEventListener('unhandledrejection', function (e) { showError('rejected: ' + (e.reason && e.reason.message || e.reason)); });
+</script>
 <div class="app">
   <header>
     <div class="clock" id="clock">--:--</div>
@@ -183,10 +196,19 @@ main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-h
     if (typeof s !== 'string' || !/[ÃÂ]/.test(s)) return s;
     try { return decodeURIComponent(escape(s)); } catch (e) { return s; }
   }
+  // Give up on a request after 20 seconds so one stuck request can't freeze the board
   function getJSON(url) {
-    return fetch(url, { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, 20000);
+      fetch(url, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (v) {
+        if (!done) { done = true; clearTimeout(timer); resolve(v); }
+      }, function (e) {
+        if (!done) { done = true; clearTimeout(timer); reject(e); }
+      });
     });
   }
   function safe(p, fallback) { return p.then(function (v) { return v; }, function () { return fallback; }); }
@@ -302,7 +324,7 @@ main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-h
       return Promise.all([
         safe(getJSON(ESPN + 'all/teams/' + id + '/schedule?fixture=true').then(function (d) { return (d.events || []).map(function (e) { return norm(e); }); }), prev.fix || null),
         safe(getJSON(ESPN + 'all/teams/' + id + '/schedule').then(function (d) { return (d.events || []).map(function (e) { return norm(e); }); }), prev.res || null)
-      ]).then(function (r) { S.sched[id] = { fix: r[0], res: r[1] }; return r[0] || r[1]; });
+      ]).then(function (r) { S.sched[id] = { fix: r[0], res: r[1] }; renderAll(); return r[0] || r[1]; });
     })).then(function (r) {
       if (!r.some(Boolean)) throw new Error('no schedules');
     });
@@ -574,7 +596,12 @@ main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-h
     el.className = 'status' + (S.failed ? ' bad' : '');
     el.textContent = (S.failed ? 'Connection trouble · showing ' : 'Updated ') + timeOnly(S.lastOk);
   }
-  function renderAll() { renderClub(); renderClubs(); renderUcl(); renderStatus(); }
+  // Draw each part on its own, so a problem in one never blanks the others
+  function renderAll() {
+    [renderClub, renderClubs, renderUcl, renderStatus].forEach(function (fn) {
+      try { fn(); } catch (e) { showError(e && e.message ? e.message : String(e)); }
+    });
+  }
 
   // ---------- Refresh loop ----------
   var timer = null;
@@ -592,9 +619,9 @@ main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-h
     clearTimeout(timer);
     var jobs = [];
     var slow = Date.now() - S.slowAt > 30 * MIN;
-    if (slow) jobs.push(safe(Promise.all([loadSchedules(), safe(loadTable(), null)]).then(function () { S.slowAt = Date.now(); return true; }), false));
+    if (slow) jobs.push(safe(Promise.all([loadSchedules(), safe(loadTable().then(renderAll), null)]).then(function () { S.slowAt = Date.now(); return true; }), false));
     var mode = anyLiveSoon();
-    if (!S.ucl || Date.now() - S.uclAt > (mode ? 1 : 15) * MIN) jobs.push(safe(loadUcl().then(function () { return true; }), false));
+    if (!S.ucl || Date.now() - S.uclAt > (mode ? 1 : 15) * MIN) jobs.push(safe(loadUcl().then(function () { renderAll(); return true; }), false));
     Promise.all(jobs).then(function (ok) {
       return safe(loadToday(), null).then(function () {
         var good = ok.every(Boolean);
