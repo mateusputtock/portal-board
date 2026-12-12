@@ -670,7 +670,7 @@ main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-h
     // ESPN often omits the final whistle time. Prefer an observed final whistle,
     // otherwise estimate two hours after kick-off, rather than using the calendar day.
     var end = S.finished[ev.id] || (ev.end && ev.end.getTime()) || ev.date.getTime() + 2 * HOUR;
-    return Date.now() >= end && Date.now() - end < 3 * HOUR;
+    return Date.now() - end < 3 * HOUR;
   }
   function adaptiveClubs() {
     function priority(c) {
