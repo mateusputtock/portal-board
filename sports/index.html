@@ -142,6 +142,10 @@ main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-h
 .detail-title{font-size:2.4rem;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.detail-body{flex:1;min-height:0;overflow:hidden}
 .detail-grid{height:100%;display:grid;grid-template-columns:1fr 1fr;gap:1rem;min-height:0}
 .detail-card{background:var(--panel);border-radius:1.3rem;padding:1rem 1.2rem;min-height:0;overflow:hidden}
+.detail-card.table-scroll{overflow-y:auto;-webkit-overflow-scrolling:touch}
+/* Keep trailing space inside the left table's scroll area for the native Home button.
+   Single-table cards sit to its right, so their 18-row tables still fit exactly. */
+.ucl-detail .table-scroll::after{content:"";display:block;height:112px}
 .detail-card h2{font-size:1.7rem;margin-bottom:.65rem;color:var(--muted)}
 .detail-card .club-head{margin-bottom:.7rem}.detail-card .hero{margin-bottom:.7rem}
 .detail-card .li{font-size:1.45rem;padding:.55rem 0;gap:.6rem}.detail-card .li small{display:block;color:var(--muted);font-size:1.4rem}
@@ -875,7 +879,7 @@ main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-h
         var weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(fmt(start, { weekday: 'short' }));
         var monday = ymd(addDays(start, -((weekday + 6) % 7))), sunday = ymd(addDays(start, 6 - (weekday + 6) % 7));
         games = (S.ucl || []).filter(function (ev) { var day = ymd(ev.date); return day >= monday && day <= sunday; }).map(function (ev) { return S.live[ev.id] || ev; });
-        return { title: 'Champions League · League phase', html: '<div class="detail-grid ucl-detail"><div class="detail-card">' + tableHTML(d, 'uefa.champions') + '</div>' +
+        return { title: 'Champions League · League phase', html: '<div class="detail-grid ucl-detail"><div class="detail-card table-scroll">' + tableHTML(d, 'uefa.champions') + '</div>' +
           '<div class="detail-card week-games"><h2>This week · ' + esc(span(addDays(start, -((weekday + 6) % 7)), addDays(start, 6 - (weekday + 6) % 7))) + '</h2>' +
           (games.map(function (ev) { return gameRow(ev); }).join('') || '<div class="msg">No games this week.</div>') + '</div></div>', live: games.some(function (ev) { return ev.state === 'in'; }) };
       });
@@ -887,7 +891,7 @@ main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-h
     if (bits[0] === 'table' && /^[a-z0-9_.]+$/.test(bits[1] || '')) {
       label = 'table';
       promise = getJSON(STANDINGS + bits[1] + '/standings').then(function (d) {
-        return { title: NAMES[bits[1]] || 'League table', html: '<div class="detail-card" style="height:100%">' + tableHTML(d, bits[1]) + '</div>' };
+        return { title: NAMES[bits[1]] || 'League table', html: '<div class="detail-card table-scroll" style="height:100%">' + tableHTML(d, bits[1]) + '</div>' };
       });
     } else if (bits[0] === 'team' && /^\d+$/.test(bits[1] || '')) {
       label = 'team'; promise = loadTeamDetail(bits[1]);
@@ -901,7 +905,11 @@ main{flex:1;display:grid;grid-template-columns:.9fr 1.3fr 1.25fr;gap:.9rem;min-h
     promise.then(function (result) {
       if (generation !== routeGeneration) return;
       $('detail-title').textContent = result.title;
+      var tableCard = $('detail-body').querySelector('.table-scroll');
+      var tableScrollTop = tableCard ? tableCard.scrollTop : 0;
       $('detail-body').innerHTML = result.html;
+      tableCard = $('detail-body').querySelector('.table-scroll');
+      if (tableCard) tableCard.scrollTop = tableScrollTop;
       detailTimer = setTimeout(function () { updateDetail(generation); }, result.live ? 30000 : MIN);
     }, function () {
       if (generation !== routeGeneration) return;
